@@ -68,7 +68,7 @@ All requests are authenticated via the `Authorization: Bearer <token>` header, w
 from walamail import WalaMailClient
 
 # 1. Initialize the client
-client = WalaMailClient(api_token="your_api_token", base_url="http://localhost:3000")
+client = WalaMailClient(api_token="your_api_token")  # default base_url: https://walamail.com
 
 # 2. Check your balance
 balance_info = client.get_balance()
@@ -84,7 +84,7 @@ for item in stock:
 
 ## 🛠️ Detailed Method Reference
 
-### `WalaMailClient(api_token, base_url="http://localhost:3000")`
+### `WalaMailClient(api_token, base_url="https://walamail.com")`
 Constructs the API client.
 - `api_token` (str): Your secret API key.
 - `base_url` (str): The root URL of your WalaMail deployment.
@@ -105,8 +105,8 @@ Lists all active products and their real-time inventory levels.
 
 ---
 
-### `purchase(product_id, quantity, format="oauth", delimiter="|")`
-Bulk purchase accounts with customizable output format.
+### `purchase(product_id, quantity, format="oauth", delimiter="|", forward_to=None, disable_junk=False)`
+Bulk purchase accounts with customizable output format. Calls `POST /api/v1/purchase`.
 *   **Arguments**:
     *   `product_id` (int): The numeric ID of the product.
     *   `quantity` (int): Number of accounts to buy.
@@ -114,24 +114,40 @@ Bulk purchase accounts with customizable output format.
         *   `oauth`: Full credentials including Refresh Token and Client ID (default).
         *   `standard`: Only `email|password`.
     *   `delimiter` (str): Delimiter character. Options: `|`, `:`, `-`.
+    *   `forward_to` (str, optional): Enables the **forwarding add-on** — every purchased account is set to auto-forward its inbox to this email address (+$1.00 / 1,000).
+    *   `disable_junk` (bool): Enables the **junk-filter-off add-on** — turns off the spam filter on every account (+$0.10 / 1,000).
 *   **Returns**: 
     ```json
     {
       "tradeNo": "WM...",
+      "orderId": "clx...",
+      "productName": "Hotmail.com - Graph API",
       "quantity": 5,
       "totalAmount": 0.05,
       "credentials": [
         "email|pass|token|id",
         "email|pass|token|id"
-      ]
+      ],
+      "orders": [ ... raw order objects ... ]
     }
     ```
+*   **Note**: Add-ons run asynchronously after delivery. Poll `get_orders()` for their status (`addon_forward_status` / `addon_junk_status`: `pending` → `completed` / `partial` / `failed`). Forwarding requires accounts with a Graph-scoped OAuth token.
+
+---
+
+### `get_orders(page=1, limit=50)`
+Lists your order history (summary rows, newest first). Calls `GET /api/v1/orders`.
+*   **Arguments**:
+    *   `page` (int): 1-based page number.
+    *   `limit` (int): Page size (1–100, default 50).
+*   **Returns**: `List[{"order_id": str, "product": str, "quantity": int, "total": float, "status": str, "created_at": str, "addon_forward": bool, "addon_forward_status": str|None, "addon_junk": bool, "addon_junk_status": str|None}]`
+*   **Use Case**: Checking order status and whether the forwarding / junk add-ons finished processing.
 
 ---
 
 ### `get_accounts(page=1, limit=50)`
-Retrieves your order history and previously purchased accounts.
-*   **Returns**: Paginated list of account records including emails and associated order IDs.
+Retrieves your previously purchased accounts (credentials), flattened across orders.
+*   **Returns**: `{"accounts": [...], "pagination": {"total", "page", "limit", "totalPages"}}`
 
 ---
 
@@ -141,8 +157,8 @@ Get technical details for a specific account, including direct instructions for 
 
 ---
 
-### `list_mail_accounts()`
-Helper specifically for the Mail Proxy system. Returns a list of accounts that can be used with the mailbox reading endpoints.
+### `list_mail_accounts()` *(deprecated)*
+**Deprecated** — the `/api/v1/mail` endpoint no longer exists. This now emits a `DeprecationWarning` and returns the accounts list from `get_accounts()`. Use `get_accounts()` instead.
 
 ---
 

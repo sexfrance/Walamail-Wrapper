@@ -24,7 +24,18 @@ def main():
         for item in stock:
             print(f"ID: {item['id']} | Name: {item['name']} | Price: ${item['price']} | Stock: {item['stock']}")
             
-        # 3. Purchase Example (Uncomment to use)
+        # 3. Order History
+        print("\n--- Recent Orders ---")
+        orders = client.get_orders(page=1, limit=10)
+        for o in orders:
+            line = f"{o['order_id']} | {o['product']} | qty {o['quantity']} | {o['status']}"
+            if o.get('addon_forward'):
+                line += f" | forward: {o.get('addon_forward_status')}"
+            if o.get('addon_junk'):
+                line += f" | junk-off: {o.get('addon_junk_status')}"
+            print(line)
+
+        # 4. Purchase Example (Uncomment to use)
         # if stock:
         #     first_product_id = stock[0]['id']
         #     print(f"\n--- Purchasing 1 unit of Product ID {first_product_id} ---")
@@ -33,7 +44,16 @@ def main():
         #     print("Credentials:")
         #     for cred in order['credentials']:
         #         print(f"  {cred}")
-                
+
+        # 5. Purchase with add-ons (Uncomment to use)
+        # order = client.purchase(
+        #     product_id=stock[0]['id'],
+        #     quantity=5,
+        #     forward_to="you@example.com",  # auto-forward every inbox
+        #     disable_junk=True,             # turn off the junk filter
+        # )
+        # print(f"Ordered {order['quantity']} accounts, total ${order['totalAmount']}")
+
     except Exception as e:
         print(f"Error: {e}")
 
